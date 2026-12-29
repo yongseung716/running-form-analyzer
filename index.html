@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>러닝 폼 분석 — 달리는 영상으로 착지·밀어내기·팔 자세 체크</title>
+<meta name="description" content="달리는 영상을 올리면 AI 포즈 인식이 착지·중간지지·밀어내기·뒷다리 회수·팔 위치를 장면별로 멈춰 선과 각도를 그려 주고, 잘하는 점과 고칠 점을 알려 주는 무료 러닝 폼 분석 웹앱. 영상은 브라우저 안에서만 처리됩니다.">
+<meta name="theme-color" content="#070d18">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230a1120'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E%F0%9F%8F%83%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./" aria-label="러닝 폼 분석 첫 화면">
+      <span class="brand-mark" aria-hidden="true">🏃</span>
+      <span class="brand-name">러닝 폼 분석</span>
+    </a>
+    <span class="header-tag">100% 브라우저 처리 · 무료</span>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+
+  <!-- ============ 첫 화면 ============ -->
+  <section id="hero" class="hero">
+    <p class="eyebrow">AI 포즈 인식 · 장면별 자세 코칭</p>
+    <h1>달리는 영상 한 편으로<br>러닝 폼을 장면별로 짚어 드려요</h1>
+    <p class="lead">착지 · 중간지지 · 밀어내기 · 뒷다리 회수 · 팔 위치를 자동으로 멈춰 세워
+      뼈대선과 각도를 그려 주고, <b>잘하는 점</b>과 <b>고칠 점</b>을 알려 드려요.
+      측면과 후면 영상을 모두 분석할 수 있어요.</p>
+
+    <div class="upload-card" id="dropZone">
+      <button class="btn btn-primary btn-xl" id="btnUpload" type="button">
+        <span aria-hidden="true">🎬</span> 달리는 영상 올리기
+      </button>
+      <input type="file" id="fileInput" accept="video/*,video/mp4,video/quicktime,video/webm" hidden>
+      <p class="upload-sub">또는 영상 없이 먼저 체험해 보세요</p>
+      <div class="sample-row">
+        <button class="btn btn-ghost btn-lg" id="btnSampleSide" type="button">측면 샘플 보기</button>
+        <button class="btn btn-ghost btn-lg" id="btnSampleRear" type="button">후면 샘플 보기</button>
+      </div>
+      <p class="privacy-note"><span aria-hidden="true">🔒</span> 영상은 서버로 전송되지 않고 내 브라우저 안에서만 분석됩니다 · 설치·회원가입 없음</p>
+    </div>
+
+    <ul class="feature-row" aria-label="주요 기능">
+      <li>⏸ 4개 핵심 장면 자동 정지</li>
+      <li>📐 각도·기준선 오버레이</li>
+      <li>🔁 프레임 미세 조정</li>
+      <li>🖼 장면·요약 카드 PNG</li>
+    </ul>
+
+    <details class="guide-card" id="guideCard">
+      <summary>📷 촬영 가이드 — 이렇게 찍으면 정확해져요</summary>
+      <ul>
+        <li><b>측면</b>: 달리는 옆에서 카메라를 90°로. 머리부터 발끝까지 전신이 화면에 들어오게 찍어 주세요.</li>
+        <li><b>후면</b>: 등 뒤 정중앙에서. 양어깨와 양발이 모두 보여야 골반·무릎 정렬이 잘 잡혀요. (정면 영상도 좌우 분석은 가능해요)</li>
+        <li><b>길이</b>: 5~10초, 60fps 권장. 영상이 길면 앞 10초 구간만 자동 분석해요.</li>
+        <li><b>환경</b>: 밝은 조명, 흔들리지 않게 고정, 몸에 딱 맞는 옷(헐렁한 옷은 인식이 흔들려요).</li>
+        <li><b>개인정보</b>: 영상은 기기 밖으로 나가지 않아요. AI 모델 파일만 처음 한 번 인터넷에서 받아요.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============ 분석 화면 ============ -->
+  <section id="analysis" class="analysis" hidden>
+
+    <div class="status-bar">
+      <span class="source-pill" id="sourcePill">샘플</span>
+      <button class="btn btn-ghost btn-small" id="btnNew" type="button">↺ 다른 영상</button>
+    </div>
+
+    <div id="progressWrap" class="progress-wrap" hidden>
+      <div class="progress-head">
+        <span id="progressText">분석 준비 중…</span>
+        <button class="btn btn-ghost btn-small" id="btnCancel" type="button">취소</button>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
+      <p class="progress-note">영상은 전송되지 않아요. 기기 성능과 길이에 따라 30초~1분 이상 걸릴 수 있어요.</p>
+    </div>
+
+    <div id="errorBox" class="error-box" hidden></div>
+
+    <div id="resultArea">
+      <div class="view-row">
+        <div class="view-tabs" role="tablist" aria-label="분석 시점 선택">
+          <button class="view-tab" id="tabSide" data-view="side" role="tab" aria-selected="true" type="button">측면 <small>Side</small></button>
+          <button class="view-tab" id="tabRear" data-view="rear" role="tab" aria-selected="false" type="button">후면 <small>Rear</small></button>
+        </div>
+        <span class="rec-badge" id="recBadge">자동 추천: 측면</span>
+      </div>
+      <p class="view-hint" id="viewHint"></p>
+
+      <div class="toggle-row" role="group" aria-label="오버레이 표시 설정">
+        <button class="toggle active" data-toggle="lines" aria-pressed="true" type="button">뼈대·선</button>
+        <button class="toggle active" data-toggle="angles" aria-pressed="true" type="button">각도 숫자</button>
+        <button class="toggle active" data-toggle="refs" aria-pressed="true" type="button">기준선</button>
+      </div>
+
+      <div id="qualityNotice" class="notice" hidden></div>
+
+      <div id="sceneGrid" class="scene-grid"></div>
+
+      <section class="report" id="reportSection" aria-live="polite">
+        <div class="report-top">
+          <h2>코칭 리포트</h2>
+          <span class="report-view-tag" id="reportViewTag">측면</span>
+        </div>
+        <p class="disclaimer-inline">참고용 안내: 2D 영상 기반 자동 측정이며 의학적 진단이나 전문 코치 대면 평가를 대체하지 않습니다.</p>
+        <div class="report-grid">
+          <div class="report-box good">
+            <h3><span aria-hidden="true">👍</span> 잘하는 점</h3>
+            <ul id="goodList"></ul>
+          </div>
+          <div class="report-box fix">
+            <h3><span aria-hidden="true">🔧</span> 고칠 점 &amp; 추천 드릴</h3>
+            <ul id="fixList"></ul>
+          </div>
+        </div>
+        <ul id="infoList" class="info-list"></ul>
+        <details class="details-table">
+          <summary>전체 측정 지표 표 보기</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>지표</th><th>측정값</th><th>참고 범위</th><th>판정</th></tr></thead>
+              <tbody id="metricsBody"></tbody>
+            </table>
+          </div>
+        </details>
+        <p class="view-limits" id="viewLimits"></p>
+      </section>
+
+      <section class="export" id="exportSection">
+        <div class="export-head">
+          <h2>요약 카드 저장 <small>4:5 · 1080×1350 · 인스타그램용</small></h2>
+          <div class="seg" role="group" aria-label="요약 카드 테마">
+            <button class="seg-btn active" data-theme="dark" type="button" aria-pressed="true">다크</button>
+            <button class="seg-btn" data-theme="light" type="button" aria-pressed="false">라이트</button>
+          </div>
+        </div>
+        <canvas id="summaryPreview" width="540" height="675" aria-label="요약 카드 미리보기"></canvas>
+        <button class="btn btn-primary btn-lg" id="btnSummaryPNG" type="button"><span aria-hidden="true">⬇</span> 요약 카드 PNG 저장</button>
+        <p class="hint">카드에는 지금 조정해 둔 장면 시점과 오버레이가 그대로 담겨요.</p>
+      </section>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <div class="wrap">
+    <p>러닝 폼 분석 · 모든 분석은 브라우저 안에서 실행되며 영상은 서버로 전송되지 않습니다.</p>
+    <p>참고용 안내: 2D 영상 기반 자동 측정이며 의학적 진단이나 전문 코치 대면 평가를 대체하지 않습니다.</p>
+  </div>
+</footer>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
