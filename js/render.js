@@ -51,6 +51,13 @@ function drawArc(c, cx, cy, p1x, p1y, p2x, p2y, r, color, lw) {
   c.restore();
 }
 
+// 한 프레임 오버레이 안에서 그린 라벨 사각형(겹침 방지용). null이면 충돌 회피를 쓰지 않는다.
+let placedPillRects = null;
+let lastPillRects = [];
+
+// 마지막 drawOverlay 호출에서 실제로 그린 라벨 사각형 목록 (겹침 검증용)
+export function getLastPillRects() { return lastPillRects; }
+
 export function drawPill(c, W, H, text, x, y, fs, color, anchor = 'c', opts = {}) {
   fs = Math.round(fs);
   c.save();
@@ -62,6 +69,41 @@ export function drawPill(c, W, H, text, x, y, fs, color, anchor = 'c', opts = {}
   let y0 = y - h / 2;
   x0 = Math.max(4, Math.min(W - w - 4, x0));
   y0 = Math.max(4, Math.min(H - h - 4, y0));
+  let moved = false;
+  if (placedPillRects && opts.collide !== false) {
+    const gap = Math.max(3, Math.round(fs * 0.14));
+    const hits = (rx, ry) => placedPillRects.some((p) => !(
+      rx + w + gap <= p.x || p.x + p.w + gap <= rx ||
+      ry + h + gap <= p.y || p.y + p.h + gap <= ry));
+    if (hits(x0, y0)) {
+      const stepY = Math.round(h + gap);
+      const stepX = Math.max(8, Math.round(fs * 0.9));
+      let best = null;
+      for (let k = 1; k <= 12 && !best; k++) {
+        const cands = [];
+        for (const sy of [1, -1]) {
+          const yy = y0 + sy * k * stepY;
+          if (yy >= 4 && yy + h <= H - 4) cands.push({ x: x0, y: yy });
+        }
+        for (const sx of [1, -1]) {
+          const xx = x0 + sx * k * stepX;
+          if (xx >= 4 && xx + w <= W - 4) cands.push({ x: xx, y: y0 });
+        }
+        for (const cd of cands) { if (!hits(cd.x, cd.y)) { best = cd; break; } }
+      }
+      if (best) { moved = true; x0 = best.x; y0 = best.y; }
+    }
+    placedPillRects.push({ x: x0, y: y0, w, h });
+  }
+  if (moved) {
+    // 라벨이 원래 자리에서 밀려났으면 원래 기준점과 라벨을 가는 선으로 이어 준다
+    const nx = Math.max(x0, Math.min(x0 + w, x));
+    const ny = Math.max(y0, Math.min(y0 + h, y));
+    c.save();
+    c.strokeStyle = color; c.globalAlpha = 0.6; c.lineWidth = Math.max(1.5, fs * 0.07);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
+    c.restore();
+  }
   roundRect(c, x0, y0, w, h, h * 0.32);
   c.fillStyle = opts.bg || 'rgba(7,12,22,0.86)';
   c.fill();
@@ -172,12 +214,24 @@ const BONES = [
 ];
 
 export function drawOverlay(c, W, H, opts) {
+  const prev = placedPillRects;
+  placedPillRects = [];
+  try {
+    drawOverlayInner(c, W, H, opts);
+    lastPillRects = placedPillRects.slice();
+  } finally {
+    placedPillRects = prev;
+  }
+}
+
+function drawOverlayInner(c, W, H, opts) {
   const { view, sceneId, pts, ctx, raw = {}, items = [], compact = false } = opts;
   const tg = { lines: true, angles: true, refs: true, ...(opts.toggles || {}) };
-  const S = H;
+  const S = H;                 // 좌표 단위: 프레임 높이 (T 가 픽셀 좌표로 변환)
+  const U = Math.min(W, H);    // 글자·선 두께·여백 단위: 세로 영상에서도 과대해지지 않게 짧은 변 기준
   const T = (p) => ({ x: p.x * S, y: p.y * S });
-  const lw = Math.max(1.5, S * (compact ? 0.007 : 0.0048));
-  const fs = S * (compact ? 0.072 : 0.052);
+  const lw = Math.max(1.5, U * (compact ? 0.007 : 0.0048));
+  const fs = U * (compact ? 0.072 : 0.052);
   const statusOf = (key) => (items.find(i => i.key === key) || {}).status || 'good';
   const statusColor = (st) => (st === 'good' ? COLORS.amber : st === 'warn' ? COLORS.orange : COLORS.coral);
   const accentOf = (key) => statusColor(statusOf(key));
@@ -198,17 +252,17 @@ export function drawOverlay(c, W, H, opts) {
       dline(c, { x: 0, y: gy }, { x: W, y: gy }, 'rgba(226,232,240,0.42)', lw);
       dline(c, { x: hm.x, y: (hipMid.y - 0.44 * ctx.height) * S }, { x: hm.x, y: gy }, 'rgba(34,211,238,0.55)', lw);
       if (!compact && (sceneId === 'contact' || sceneId === 'mid' || sceneId === 'recovery')) {
-        dline(c, { x: hm.x - S * 0.28, y: hm.y }, { x: hm.x + S * 0.28, y: hm.y }, 'rgba(226,232,240,0.22)', lw);
+        dline(c, { x: hm.x - U * 0.28, y: hm.y }, { x: hm.x + U * 0.28, y: hm.y }, 'rgba(226,232,240,0.22)', lw);
       }
       // 기준선 라벨: 무게중심 대신 골반 중심을 근사치로 쓴 수직선임을 표시
       if (!compact) {
-        drawPill(c, W, H, '골반(근사 중심) 수직선', W - S * 0.02, H - S * 0.045, Math.round(fs * 0.78), 'rgba(34,211,238,0.8)', 'r', { bg: 'rgba(7,12,22,0.74)' });
+        drawPill(c, W, H, '골반(근사 중심) 수직선', W - U * 0.02, H - U * 0.045, Math.round(fs * 0.78), 'rgba(34,211,238,0.8)', 'r', { bg: 'rgba(7,12,22,0.74)' });
       }
     } else {
       const clColor = sceneId === 'armSwing' ? 'rgba(34,211,238,0.85)' : 'rgba(34,211,238,0.55)';
-      dline(c, { x: hm.x, y: (shMid.y - 0.03) * S }, { x: hm.x, y: gy + S * 0.02 }, clColor, lw);
-      dline(c, { x: hm.x - S * 0.135, y: hm.y }, { x: hm.x + S * 0.135, y: hm.y }, 'rgba(226,232,240,0.35)', lw);
-      dline(c, { x: sm.x - S * 0.165, y: sm.y }, { x: sm.x + S * 0.165, y: sm.y }, 'rgba(226,232,240,0.28)', lw);
+      dline(c, { x: hm.x, y: (shMid.y - 0.03) * S }, { x: hm.x, y: gy + U * 0.02 }, clColor, lw);
+      dline(c, { x: hm.x - U * 0.135, y: hm.y }, { x: hm.x + U * 0.135, y: hm.y }, 'rgba(226,232,240,0.35)', lw);
+      dline(c, { x: sm.x - U * 0.165, y: sm.y }, { x: sm.x + U * 0.165, y: sm.y }, 'rgba(226,232,240,0.28)', lw);
     }
   }
 
@@ -244,7 +298,7 @@ export function drawOverlay(c, W, H, opts) {
       if (i === 11 || i === 12) fill = COLORS.amber;
       else if (i === 13 || i === 15 || i === 23 || i === 25 || i === 27 || i === 29 || i === 31) fill = limbColor('L');
       else if (i === 14 || i === 16 || i === 24 || i === 26 || i === 28 || i === 30 || i === 32) fill = limbColor('R');
-      dot(c, T(p), S * (compact ? 0.013 : 0.009), fill, 'rgba(7,12,22,0.9)', lw * 0.9);
+      dot(c, T(p), U * (compact ? 0.013 : 0.009), fill, 'rgba(7,12,22,0.9)', lw * 0.9);
     }
     c.restore();
   }
@@ -269,32 +323,32 @@ export function drawOverlay(c, W, H, opts) {
         if (!compact) {
           c.save(); c.strokeStyle = COLORS.amber; c.lineWidth = lw * 2.4; c.globalAlpha = 0.9;
           line(c, hm, sm); c.restore();
-          drawArc(c, hm.x, hm.y, hm.x, hm.y - S, sm.x, sm.y, S * 0.11, accentOf('trunk'), lw * 1.3);
+          drawArc(c, hm.x, hm.y, hm.x, hm.y - S, sm.x, sm.y, U * 0.11, accentOf('trunk'), lw * 1.3);
           // 정강이 세로 기준선 + 각도
-          const vRef = { x: kn.x, y: kn.y + S * 0.17 };
-          dline(c, kn, vRef, 'rgba(248,250,252,0.5)', lw, [S * 0.012, S * 0.012]);
-          drawArc(c, kn.x, kn.y, vRef.x, vRef.y, an.x, an.y, S * 0.07, accentOf('shin'), lw * 1.3);
+          const vRef = { x: kn.x, y: kn.y + U * 0.17 };
+          dline(c, kn, vRef, 'rgba(248,250,252,0.5)', lw, [U * 0.012, U * 0.012]);
+          drawArc(c, kn.x, kn.y, vRef.x, vRef.y, an.x, an.y, U * 0.07, accentOf('shin'), lw * 1.3);
           // 오버스트라이드 치수선
-          const by = gy + S * 0.024;
-          dline(c, { x: hm.x, y: gy }, { x: hm.x, y: by + S * 0.012 }, 'rgba(34,211,238,0.7)', lw, [S * 0.008, S * 0.008]);
-          dline(c, { x: an.x, y: an.y }, { x: an.x, y: by + S * 0.012 }, 'rgba(34,211,238,0.9)', lw, [S * 0.008, S * 0.008]);
+          const by = gy + U * 0.024;
+          dline(c, { x: hm.x, y: gy }, { x: hm.x, y: by + U * 0.012 }, 'rgba(34,211,238,0.7)', lw, [U * 0.008, U * 0.008]);
+          dline(c, { x: an.x, y: an.y }, { x: an.x, y: by + U * 0.012 }, 'rgba(34,211,238,0.9)', lw, [U * 0.008, U * 0.008]);
           c.save(); c.strokeStyle = accentOf('overstride'); c.lineWidth = lw * 1.6;
           line(c, { x: hm.x, y: by }, { x: an.x, y: by });
-          line(c, { x: hm.x, y: by - S * 0.012 }, { x: hm.x, y: by + S * 0.012 });
-          line(c, { x: an.x, y: by - S * 0.012 }, { x: an.x, y: by + S * 0.012 });
+          line(c, { x: hm.x, y: by - U * 0.012 }, { x: hm.x, y: by + U * 0.012 });
+          line(c, { x: an.x, y: by - U * 0.012 }, { x: an.x, y: by + U * 0.012 });
           c.restore();
-          drawArc(c, elp.x, elp.y, shp.x, shp.y, wrp.x, wrp.y, S * 0.065, accentOf('elbow'), lw * 1.3);
+          drawArc(c, elp.x, elp.y, shp.x, shp.y, wrp.x, wrp.y, U * 0.065, accentOf('elbow'), lw * 1.3);
         }
         // 무릎 굴곡 (항상)
-        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, S * 0.115, accentOf('kneeIC'), lw * 1.4);
+        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, U * 0.115, accentOf('kneeIC'), lw * 1.4);
       }
       if (tg.angles) {
-        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - S * 0.035, kn.y + S * 0.035, fs, accentOf('kneeIC'), 'r');
+        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - U * 0.035, kn.y + U * 0.035, fs, accentOf('kneeIC'), 'r');
         if (!compact) {
-          drawPill(c, W, H, `상체 ${fmtDeg(trunk)}°`, sm.x - S * 0.022, sm.y + S * 0.05, fs, accentOf('trunk'), 'r');
-          drawPill(c, W, H, `정강이 ${fmtSigned(shin)}°`, (kn.x + an.x) / 2 + S * 0.05, (kn.y + an.y) / 2 + S * 0.02, fs, accentOf('shin'), 'l');
-          drawPill(c, W, H, `앞나옴 ${fmtPct(ov)}%`, hm.x - S * 0.022, gy - S * 0.055, fs, accentOf('overstride'), 'r');
-          drawPill(c, W, H, `팔꿈치 ${fmtDeg(elb)}°`, elp.x - S * 0.035, elp.y, fs, accentOf('elbow'), 'r');
+          drawPill(c, W, H, `상체 ${fmtDeg(trunk)}°`, sm.x - U * 0.022, sm.y + U * 0.05, fs, accentOf('trunk'), 'r');
+          drawPill(c, W, H, `정강이 ${fmtSigned(shin)}°`, (kn.x + an.x) / 2 + U * 0.05, (kn.y + an.y) / 2 + U * 0.02, fs, accentOf('shin'), 'l');
+          drawPill(c, W, H, `앞나옴 ${fmtPct(ov)}%`, hm.x - U * 0.022, gy - U * 0.055, fs, accentOf('overstride'), 'r');
+          drawPill(c, W, H, `팔꿈치 ${fmtDeg(elb)}°`, elp.x - U * 0.035, elp.y, fs, accentOf('elbow'), 'r');
         }
       }
       return;
@@ -305,21 +359,21 @@ export function drawOverlay(c, W, H, opts) {
       const trunk = raw.trunkMid ?? raw.trunkLean;
       const elb = raw.elbowFlex;
       if (tg.lines) {
-        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, S * 0.115, accentOf('kneeMid'), lw * 1.4);
+        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, U * 0.115, accentOf('kneeMid'), lw * 1.4);
         if (!compact) {
-          drawArc(c, hm.x, hm.y, hm.x, hm.y - S, sm.x, sm.y, S * 0.11, accentOf('trunk'), lw * 1.3);
+          drawArc(c, hm.x, hm.y, hm.x, hm.y - S, sm.x, sm.y, U * 0.11, accentOf('trunk'), lw * 1.3);
           c.save(); c.strokeStyle = accentOf('kneeMid'); c.lineWidth = lw * 1.2; c.globalAlpha = 0.85;
-          line(c, { x: hm.x, y: an.y - S * 0.022 }, { x: hm.x, y: an.y + S * 0.022 });
-          line(c, { x: hm.x - S * 0.012, y: an.y }, { x: an.x, y: an.y });
+          line(c, { x: hm.x, y: an.y - U * 0.022 }, { x: hm.x, y: an.y + U * 0.022 });
+          line(c, { x: hm.x - U * 0.012, y: an.y }, { x: an.x, y: an.y });
           c.restore();
-          drawArc(c, elp.x, elp.y, shp.x, shp.y, wrp.x, wrp.y, S * 0.065, accentOf('elbow'), lw * 1.3);
+          drawArc(c, elp.x, elp.y, shp.x, shp.y, wrp.x, wrp.y, U * 0.065, accentOf('elbow'), lw * 1.3);
         }
       }
       if (tg.angles) {
-        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - S * 0.035, kn.y + S * 0.045, fs, accentOf('kneeMid'), 'r');
+        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - U * 0.035, kn.y + U * 0.045, fs, accentOf('kneeMid'), 'r');
         if (!compact) {
-          drawPill(c, W, H, `상체 ${fmtDeg(trunk)}°`, sm.x - S * 0.022, sm.y + S * 0.05, fs, accentOf('trunk'), 'r');
-          drawPill(c, W, H, `골반선 ${fmtSigned(raw.ankleFwdPct ?? 0)}%`, an.x, an.y + S * 0.07, fs, accentOf('kneeMid'), 'c');
+          drawPill(c, W, H, `상체 ${fmtDeg(trunk)}°`, sm.x - U * 0.022, sm.y + U * 0.05, fs, accentOf('trunk'), 'r');
+          drawPill(c, W, H, `골반선 ${fmtSigned(raw.ankleFwdPct ?? 0)}%`, an.x, an.y + U * 0.07, fs, accentOf('kneeMid'), 'c');
         }
       }
       return;
@@ -329,14 +383,14 @@ export function drawOverlay(c, W, H, opts) {
       const ext = raw.kneeExt;
       const thigh = raw.thighBack;
       if (tg.lines) {
-        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, S * 0.115, accentOf('kneeExt'), lw * 1.4);
-        if (!compact) drawArc(c, hm.x, hm.y, hm.x, hm.y + S, kn.x, kn.y, S * 0.11, accentOf('thighBack'), lw * 1.3);
+        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, U * 0.115, accentOf('kneeExt'), lw * 1.4);
+        if (!compact) drawArc(c, hm.x, hm.y, hm.x, hm.y + S, kn.x, kn.y, U * 0.11, accentOf('thighBack'), lw * 1.3);
       }
       if (tg.angles) {
-        drawPill(c, W, H, `신전 ${fmtDeg(ext)}°`, kn.x + S * 0.035, kn.y - S * 0.015, fs, accentOf('kneeExt'), 'l');
+        drawPill(c, W, H, `신전 ${fmtDeg(ext)}°`, kn.x + U * 0.035, kn.y - U * 0.015, fs, accentOf('kneeExt'), 'l');
         if (!compact) {
-          drawPill(c, W, H, `대퇴 ${fmtDeg(thigh)}°`, hm.x - S * 0.03, hm.y + S * 0.085, fs, accentOf('thighBack'), 'r');
-          drawPill(c, W, H, `발끝 ${fmtDeg(raw.footPitchToeoff)}°`, toe.x + S * 0.025, toe.y - S * 0.055, fs, accentOf('thighBack'), 'l');
+          drawPill(c, W, H, `대퇴 ${fmtDeg(thigh)}°`, hm.x - U * 0.03, hm.y + U * 0.085, fs, accentOf('thighBack'), 'r');
+          drawPill(c, W, H, `발끝 ${fmtDeg(raw.footPitchToeoff)}°`, toe.x + U * 0.025, toe.y - U * 0.055, fs, accentOf('thighBack'), 'l');
         }
       }
       return;
@@ -345,18 +399,18 @@ export function drawOverlay(c, W, H, opts) {
     if (sceneId === 'recovery') {
       const knee = raw.kneeRec ?? raw.kneeFlex;
       if (tg.lines) {
-        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, S * 0.115, accentOf('kneeRec'), lw * 1.4);
+        drawArc(c, kn.x, kn.y, hp.x, hp.y, an.x, an.y, U * 0.115, accentOf('kneeRec'), lw * 1.4);
         if (!compact) {
-          dline(c, he, { x: he.x, y: gy }, 'rgba(34,211,238,0.75)', lw, [S * 0.01, S * 0.01]);
+          dline(c, he, { x: he.x, y: gy }, 'rgba(34,211,238,0.75)', lw, [U * 0.01, U * 0.01]);
           c.save(); c.strokeStyle = accentOf('kneeRec'); c.lineWidth = lw * 1.3;
-          line(c, { x: he.x - S * 0.015, y: he.y }, { x: he.x + S * 0.015, y: he.y });
-          line(c, { x: he.x - S * 0.015, y: gy }, { x: he.x + S * 0.015, y: gy });
+          line(c, { x: he.x - U * 0.015, y: he.y }, { x: he.x + U * 0.015, y: he.y });
+          line(c, { x: he.x - U * 0.015, y: gy }, { x: he.x + U * 0.015, y: gy });
           c.restore();
         }
       }
       if (tg.angles) {
-        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - S * 0.035, kn.y, fs, accentOf('kneeRec'), 'r');
-        if (!compact) drawPill(c, W, H, `뒤꿈치 높이 ${fmtDeg(raw.heelHeightPct)}%`, he.x - S * 0.03, (he.y + gy) / 2, fs, accentOf('kneeRec'), 'r');
+        drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - U * 0.035, kn.y, fs, accentOf('kneeRec'), 'r');
+        if (!compact) drawPill(c, W, H, `뒤꿈치 높이 ${fmtDeg(raw.heelHeightPct)}%`, he.x - U * 0.03, (he.y + gy) / 2, fs, accentOf('kneeRec'), 'r');
       }
       return;
     }
@@ -379,11 +433,11 @@ export function drawOverlay(c, W, H, opts) {
         c.save(); c.strokeStyle = emphasize ? col : COLORS.amber; c.lineWidth = lw * 2.6; c.lineCap = 'round';
         line(c, hl, hr); c.restore();
         const lowPt = tilt >= 0 ? hr : hl;
-        drawArc(c, hm.x, hm.y, hm.x - S, hm.y, lowPt.x, lowPt.y, S * 0.135, col, lw * 1.4);
+        drawArc(c, hm.x, hm.y, hm.x - S, hm.y, lowPt.x, lowPt.y, U * 0.135, col, lw * 1.4);
       }
       if (tg.angles) {
         const highSide = tilt >= 0 ? -1 : 1;
-        drawPill(c, W, H, `골반 ${fmtAbs(tilt)}°`, hm.x + highSide * S * 0.155, hm.y, fs, col, highSide < 0 ? 'r' : 'l');
+        drawPill(c, W, H, `골반 ${fmtAbs(tilt)}°`, hm.x + highSide * U * 0.155, hm.y, fs, col, highSide < 0 ? 'r' : 'l');
       }
     };
     const drawShoulder = () => {
@@ -393,11 +447,11 @@ export function drawOverlay(c, W, H, opts) {
         c.save(); c.strokeStyle = COLORS.emerald; c.lineWidth = lw * 2.2; c.globalAlpha = 0.95;
         line(c, sl, sr); c.restore();
         const lowPt = tilt >= 0 ? sr : sl;
-        drawArc(c, sm.x, sm.y, sm.x - S, sm.y, lowPt.x, lowPt.y, S * 0.165, col, lw * 1.3);
+        drawArc(c, sm.x, sm.y, sm.x - S, sm.y, lowPt.x, lowPt.y, U * 0.165, col, lw * 1.3);
       }
       if (tg.angles) {
         const highSide = tilt >= 0 ? -1 : 1;
-        drawPill(c, W, H, `어깨 ${fmtAbs(tilt)}°`, sm.x + highSide * S * 0.185, sm.y, fs, col, highSide < 0 ? 'r' : 'l');
+        drawPill(c, W, H, `어깨 ${fmtAbs(tilt)}°`, sm.x + highSide * U * 0.185, sm.y, fs, col, highSide < 0 ? 'r' : 'l');
       }
     };
     const drawKneeAlign = (leg) => {
@@ -407,22 +461,22 @@ export function drawOverlay(c, W, H, opts) {
       const off = raw.ankleOffsetPct ?? 0;
       const col = kneeCol(vg);
       if (tg.lines) {
-        dline(c, hp, an, 'rgba(248,250,252,0.65)', lw, [S * 0.012, S * 0.012]);
+        dline(c, hp, an, 'rgba(248,250,252,0.65)', lw, [U * 0.012, U * 0.012]);
         c.save(); c.strokeStyle = col; c.lineWidth = lw * 2.2; c.lineCap = 'round';
         line(c, hp, kn); line(c, kn, an); c.restore();
-        dot(c, kn, S * 0.014, col, 'rgba(7,12,22,0.9)', lw);
-        const by = gy + S * 0.026;
-        dline(c, { x: an.x, y: an.y }, { x: an.x, y: by + S * 0.012 }, 'rgba(34,211,238,0.85)', lw, [S * 0.008, S * 0.008]);
+        dot(c, kn, U * 0.014, col, 'rgba(7,12,22,0.9)', lw);
+        const by = gy + U * 0.026;
+        dline(c, { x: an.x, y: an.y }, { x: an.x, y: by + U * 0.012 }, 'rgba(34,211,238,0.85)', lw, [U * 0.008, U * 0.008]);
         c.save(); c.strokeStyle = footCol(off); c.lineWidth = lw * 1.5;
         line(c, { x: centerX, y: by }, { x: an.x, y: by });
-        line(c, { x: centerX, y: by - S * 0.012 }, { x: centerX, y: by + S * 0.012 });
-        line(c, { x: an.x, y: by - S * 0.012 }, { x: an.x, y: by + S * 0.012 });
+        line(c, { x: centerX, y: by - U * 0.012 }, { x: centerX, y: by + U * 0.012 });
+        line(c, { x: an.x, y: by - U * 0.012 }, { x: an.x, y: by + U * 0.012 });
         c.restore();
       }
       if (tg.angles && !compact) {
         const outer = leg === 'R' ? (ctx.sideSign >= 0 ? 1 : -1) : (ctx.sideSign >= 0 ? -1 : 1);
-        drawPill(c, W, H, `무릎 ${vg >= 0 ? '안쪽' : '밖'} ${fmtAbs(vg)}%`, kn.x + outer * S * 0.055, kn.y + S * 0.02, fs, col, outer > 0 ? 'l' : 'r');
-        drawPill(c, W, H, `착지 ${fmtSigned(off)}%`, an.x + outer * S * 0.05, gy - S * 0.06, fs, footCol(off), outer > 0 ? 'l' : 'r');
+        drawPill(c, W, H, `무릎 ${vg >= 0 ? '안쪽' : '밖'} ${fmtAbs(vg)}%`, kn.x + outer * U * 0.055, kn.y + U * 0.02, fs, col, outer > 0 ? 'l' : 'r');
+        drawPill(c, W, H, `착지 ${fmtSigned(off)}%`, an.x + outer * U * 0.05, gy - U * 0.06, fs, footCol(off), outer > 0 ? 'l' : 'r');
       }
     };
 
@@ -451,8 +505,8 @@ export function drawOverlay(c, W, H, opts) {
         c.save(); c.strokeStyle = COLORS.emerald; c.lineWidth = lw * 2.0; c.globalAlpha = 0.85;
         line(c, sl, sr); c.restore();
         const wl = T(pts[15]), wr = T(pts[16]);
-        dot(c, wl, S * 0.022, COLORS.cyan, 'rgba(7,12,22,0.95)', lw * 1.2);
-        dot(c, wr, S * 0.022, COLORS.emerald, 'rgba(7,12,22,0.95)', lw * 1.2);
+        dot(c, wl, U * 0.022, COLORS.cyan, 'rgba(7,12,22,0.95)', lw * 1.2);
+        dot(c, wr, U * 0.022, COLORS.emerald, 'rgba(7,12,22,0.95)', lw * 1.2);
         const cross = raw.crossoverPct ?? 0;
         if (cross > 0.5) {
           const cw = (raw.crossR ?? 0) >= (raw.crossL ?? 0) ? wr : wl;
@@ -463,7 +517,7 @@ export function drawOverlay(c, W, H, opts) {
       if (tg.angles) {
         const cross = raw.crossoverPct ?? 0;
         const col = cross <= 4 ? COLORS.amber : cross <= 8 ? COLORS.orange : COLORS.coral;
-        drawPill(c, W, H, cross > 0.5 ? `교차 ${fmtAbs(cross)}%` : '중심선 교차 없음', centerX, hm.y + S * (compact ? 0.16 : 0.105), fs, col, 'c');
+        drawPill(c, W, H, cross > 0.5 ? `교차 ${fmtAbs(cross)}%` : '중심선 교차 없음', centerX, hm.y + U * (compact ? 0.16 : 0.105), fs, col, 'c');
       }
       return;
     }
