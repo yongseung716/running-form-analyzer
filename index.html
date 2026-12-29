@@ -27,7 +27,7 @@
     <p class="eyebrow">AI 포즈 인식 · 장면별 자세 코칭</p>
     <h1>달리는 영상 한 편으로<br>러닝 폼을 장면별로 짚어 드려요</h1>
     <p class="lead">착지 · 중간지지 · 밀어내기 · 뒷다리 회수 · 팔 위치를 자동으로 멈춰 세워
-      뼈대선과 각도를 그려 주고, <b>잘하는 점</b>과 <b>고칠 점</b>을 알려 드려요.
+      뼈대선과 각도를 그려 주고, <b>잘하는 점</b>과 <b>고칠 점</b>을 <b>권장 기준</b>과 함께 알려 드려요.
       측면과 후면 영상을 모두 분석할 수 있어요.</p>
 
     <div class="upload-card" id="dropZone">
@@ -46,6 +46,7 @@
     <ul class="feature-row" aria-label="주요 기능">
       <li>⏸ 4개 핵심 장면 자동 정지</li>
       <li>📐 각도·기준선 오버레이</li>
+      <li>📏 좋은 자세 각도 기준표</li>
       <li>🔁 프레임 미세 조정</li>
       <li>🖼 장면·요약 카드 PNG</li>
     </ul>
@@ -118,15 +119,35 @@
           </div>
         </div>
         <ul id="infoList" class="info-list"></ul>
-        <details class="details-table">
-          <summary>전체 측정 지표 표 보기</summary>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>지표</th><th>측정값</th><th>참고 범위</th><th>판정</th></tr></thead>
-              <tbody id="metricsBody"></tbody>
-            </table>
+        <section class="criteria-card" id="criteriaCard" aria-labelledby="criteriaTitle">
+          <div class="criteria-head">
+            <div>
+              <h2 id="criteriaTitle"><span aria-hidden="true">📐</span> 좋은 자세 각도 기준표</h2>
+              <p class="criteria-sub" id="criteriaSub"></p>
+            </div>
+            <span class="criteria-view-tag" id="criteriaViewTag">측면 기준</span>
           </div>
-        </details>
+          <div class="criteria-legend" aria-hidden="true">
+            <span class="lg good">● 좋음</span><span class="lg warn">● 보완</span><span class="lg bad">● 개선 필요</span><span class="lg info">● 참고</span>
+            <span class="lg-zone">초록 막대 = 권장 범위 · 주황 막대 = 보완 범위</span>
+          </div>
+          <div class="criteria-com" id="criteriaCom">
+            <b><span aria-hidden="true">📌</span> 기준선은 왜 골반(엉덩이) 중심일까요?</b>
+            <p>이론상 정확한 기준은 <b>몸 전체의 무게중심(COM) 수직선</b>이며, 2D 영상에서는 <b>골반(엉덩이) 중심</b>을 근사 무게중심으로 사용합니다.
+              몸이 앞으로 기울어지면 실제 무게중심은 골반보다 약간 앞쪽에 오므로, <b>착지 순간은 무게중심보다 살짝 앞</b>이 자연스럽고
+              <b>중간 지지(Mid-Stance) 때 중심 아래</b>로 들어오면 좋습니다.</p>
+          </div>
+          <div class="criteria-list" id="criteriaList"></div>
+          <details class="details-table">
+            <summary>표로 한눈에 보기</summary>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>지표</th><th>내 측정값</th><th>권장 기준</th><th>판정</th></tr></thead>
+                <tbody id="metricsBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
         <p class="view-limits" id="viewLimits"></p>
       </section>
 

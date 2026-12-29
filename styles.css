@@ -276,6 +276,7 @@ img, canvas, video, svg { max-width: 100%; display: block; }
 .chip.good { border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0; }
 .chip.warn { border-color: rgba(251, 146, 60, 0.4); color: #fed7aa; }
 .chip.bad { border-color: rgba(251, 113, 133, 0.45); color: #fecdd3; }
+.chip-ref { font-weight: 600; font-size: 11.5px; opacity: 0.8; color: inherit; font-variant-numeric: tabular-nums; }
 
 .scrub-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
 .step-btn {
@@ -332,6 +333,11 @@ input[type="range"].timeline::-moz-range-thumb { width: 22px; height: 22px; bord
 .report-box li .item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .report-box li .item-label { font-weight: 800; color: var(--text); }
 .report-box li .item-val { font-weight: 800; color: var(--emerald); font-variant-numeric: tabular-nums; }
+.report-box li .item-ref {
+  font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
+  padding: 1px 8px; border-radius: 999px; font-variant-numeric: tabular-nums;
+}
 .report-box.fix li .item-val { color: var(--orange); }
 .report-box.fix li.bad .item-val { color: var(--coral); }
 .report-box li .item-note { display: block; font-size: 12.5px; color: var(--muted); }
@@ -361,6 +367,86 @@ input[type="range"].timeline::-moz-range-thumb { width: 22px; height: 22px; bord
 .st.bad { color: var(--coral); background: rgba(251, 113, 133, 0.14); }
 .st.info { color: var(--muted); background: rgba(255, 255, 255, 0.07); }
 .view-limits { margin: 14px 2px 0; font-size: 12.5px; color: var(--muted-2); line-height: 1.6; }
+
+/* ---------- 좋은 자세 각도 기준표 ---------- */
+.criteria-card {
+  margin-top: 18px; background: linear-gradient(180deg, #111c30, #0d1728);
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: 16px 14px 12px; box-shadow: var(--shadow);
+}
+.criteria-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.criteria-head h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.criteria-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.criteria-view-tag {
+  flex: 0 0 auto; font-size: 12px; font-weight: 800; color: var(--cyan);
+  background: rgba(34, 211, 238, 0.10); border: 1px solid rgba(34, 211, 238, 0.3);
+  padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+}
+.criteria-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 10px; }
+.criteria-legend .lg {
+  font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--muted);
+}
+.criteria-legend .lg.good { color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); }
+.criteria-legend .lg.warn { color: var(--orange); border-color: rgba(251, 146, 60, 0.35); }
+.criteria-legend .lg.bad { color: var(--coral); border-color: rgba(251, 113, 133, 0.35); }
+.criteria-legend .lg-zone { font-size: 11px; color: var(--muted-2); }
+
+.criteria-com {
+  margin: 0 0 10px; padding: 11px 12px; border-radius: 14px;
+  background: rgba(34, 211, 238, 0.07); border: 1px solid rgba(34, 211, 238, 0.26);
+  font-size: 12.5px; color: #cbd5e1; line-height: 1.6;
+}
+.criteria-com b { color: #e0f2fe; }
+.criteria-com p { margin: 4px 0 0; }
+
+.criteria-list { display: flex; flex-direction: column; gap: 8px; }
+.crit-row {
+  background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border);
+  border-radius: 14px; padding: 11px 12px 10px; min-width: 0;
+}
+.crit-row.good { border-color: rgba(52, 211, 153, 0.28); }
+.crit-row.warn { border-color: rgba(251, 146, 60, 0.34); }
+.crit-row.bad { border-color: rgba(251, 113, 133, 0.4); }
+.crit-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.crit-name { margin: 0; font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; }
+.crit-value-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.crit-val { font-size: 19px; font-weight: 800; color: var(--emerald); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.crit-row.warn .crit-val { color: var(--orange); }
+.crit-row.bad .crit-val { color: var(--coral); }
+.crit-row.info .crit-val { color: var(--muted); }
+.crit-ref {
+  font-size: 12px; font-weight: 800; color: #d1fae5; white-space: nowrap;
+  background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.32);
+  padding: 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums;
+}
+.crit-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+.gauge { margin: 10px 4px 0; }
+.gauge-track { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.10); }
+.gauge-zone { position: absolute; top: 0; bottom: 0; }
+.gauge-zone.warn { background: rgba(251, 146, 60, 0.34); border-radius: 999px; }
+.gauge-zone.good { background: rgba(52, 211, 153, 0.68); border-radius: 999px; }
+.gauge-zero { position: absolute; top: -3px; bottom: -3px; width: 1.5px; background: rgba(248, 250, 252, 0.45); }
+.gauge-mark {
+  position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+  transform: translate(-50%, -50%); background: var(--emerald);
+  border: 2.5px solid #0b1220; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55);
+}
+.gauge-mark.warn { background: var(--orange); box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.6); }
+.gauge-mark.bad { background: var(--coral); box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.6); }
+.gauge-mark.info { background: var(--muted); box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.5); }
+.gauge-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.gauge-axis .gauge-cap { color: var(--muted); font-weight: 700; }
+
+.crit-desc { margin: 8px 0 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
+.crit-tips { display: flex; flex-direction: column; gap: 2px; margin-top: 5px; }
+.crit-tip { display: flex; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.crit-tip .arrow { flex: 0 0 auto; font-weight: 800; white-space: nowrap; }
+.crit-tip.low .arrow { color: var(--cyan); }
+.crit-tip.high .arrow { color: var(--orange); }
+.crit-tip.note .arrow { color: var(--emerald); }
+.criteria-card .details-table { margin-top: 12px; }
 
 /* ---------- 요약 카드 내보내기 ---------- */
 .export { margin: 28px 0 10px; background: linear-gradient(180deg, #111c30, #0d1728); border: 1px solid var(--border); border-radius: 22px; padding: 16px; }

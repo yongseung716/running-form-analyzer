@@ -2,7 +2,7 @@
 
 import {
   analyzeSide, analyzeRear, sideSceneEval, rearSceneEval, sideReport, rearReport,
-  toWorking, recommendView,
+  toWorking, recommendView, METRIC_GUIDE,
 } from './analysis.js';
 import { getSampleFrames, samplePose, SAMPLE_FPS, SAMPLE_DURATION } from './samples.js';
 import {
@@ -32,6 +32,8 @@ const els = {
   qualityNotice: $('#qualityNotice'), sceneGrid: $('#sceneGrid'),
   reportViewTag: $('#reportViewTag'), goodList: $('#goodList'), fixList: $('#fixList'),
   infoList: $('#infoList'), metricsBody: $('#metricsBody'), viewLimits: $('#viewLimits'),
+  criteriaList: $('#criteriaList'), criteriaSub: $('#criteriaSub'), criteriaViewTag: $('#criteriaViewTag'),
+  criteriaCom: $('#criteriaCom'),
   summaryPreview: $('#summaryPreview'), btnSummaryPNG: $('#btnSummaryPNG'), exportSection: $('#exportSection'),
   toggles: Array.from(document.querySelectorAll('.toggle')),
   segBtns: Array.from(document.querySelectorAll('.seg-btn')),
@@ -48,7 +50,7 @@ const CHIP_LABEL = {
 };
 
 const HINTS = {
-  side: '측면 영상이에요. 진행 방향과 가까운 쪽 다리를 기준으로 <b>착지 → 중간 지지 → 밀어내기 → 뒷다리 회수</b> 순간을 자동으로 멈춰 분석했어요. 카드의 슬라이더와 −1/+1 버튼으로 시점을 미세 조정해 보세요.',
+  side: '측면 영상이에요. 진행 방향과 가까운 쪽 다리를 기준으로 <b>착지 → 중간 지지 → 밀어내기 → 뒷다리 회수</b> 순간을 자동으로 멈춰 분석했어요. 기준선은 <b>골반(엉덩이) 중심</b>을 근사 무게중심으로 쓴 수직선이에요(이론상 정확한 기준은 몸 전체 무게중심). 카드의 슬라이더와 −1/+1 버튼으로 시점을 미세 조정해 보세요.',
   rear: '후면 영상이에요. <b>왼발 지지 · 오른발 지지 · 최대 골반 기울기 · 팔 스윙</b> 순간을 기준으로 골반 수평·무릎 정렬·크로스오버를 분석했어요.',
 };
 const LIMITS = {
@@ -77,6 +79,7 @@ class AppError extends Error {}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const sgn1e = (v) => (isFinite(v) ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}` : '–');
+const chipText = (c) => (c && c.ref ? `${c.text} (${c.ref})` : (c ? c.text : ''));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function once(el, ev, timeout) {
@@ -244,9 +247,11 @@ function refreshReports() {
       const fcSt = (off < -6 || off > 85) ? 'bad' : (off < -1 || off > 65) ? 'warn' : 'good';
       s.status = worstStatus([{ status: vgSt }, { status: fcSt }]);
       s.badge = BADGE[s.status];
+      const kvItem = report.items.find((i) => i.key === 'kneeValgus');
+      const fcItem = report.items.find((i) => i.key === 'footCross');
       s.chips = [
-        { text: `무릎 ${sgn1e(vg)}%`, status: vgSt },
-        { text: `착지 ${sgn1e(off)}%`, status: fcSt },
+        { text: `무릎 ${sgn1e(vg)}%`, ref: kvItem ? kvItem.refShort : '≤2.5%', status: vgSt },
+        { text: `착지 ${sgn1e(off)}%`, ref: fcItem ? fcItem.refShort : '0~65%', status: fcSt },
       ];
       const legKo = s.def.id === 'leftMid' ? '왼발' : '오른발';
       if (s.status === 'good') { s.caption = `무릎 정렬·착지 폭 안정 (${legKo} 지지)`; s.captionStatus = 'good'; }
@@ -260,9 +265,20 @@ function refreshReports() {
     s.status = st;
     s.badge = BADGE[st];
     const ordered = rel.slice().sort((x, y) => (y.priority || 0) - (x.priority || 0));
-    s.chips = ordered.slice(0, 2).map((i) => ({ text: `${CHIP_LABEL[i.key] || i.label} ${i.valueText}`, status: i.status }));
+    s.chips = ordered.slice(0, 2).map((i) => ({
+      text: `${CHIP_LABEL[i.key] || i.label} ${i.valueText}`, ref: i.refShort || null, status: i.status,
+    }));
     if (s.def.id === 'recovery' && isFinite(s.raw.heelHeightPct)) {
       s.chips.push({ text: `뒤꿈치 높이 ${Math.round(s.raw.heelHeightPct)}%`, status: 'info' });
+    }
+    // 같은 장면 그림에 함께 그려지는 사이클 지표도 기준과 같이 보여 준다
+    if (a.view === 'rear' && s.def.id === 'maxDrop') {
+      const sh = report.items.find((i) => i.key === 'shoulderTilt');
+      if (sh && sh.refShort) s.chips.push({ text: `어깨 ${sh.valueText}`, ref: sh.refShort, status: sh.status });
+    }
+    if (a.view === 'rear' && s.def.id === 'armSwing') {
+      const sym = report.items.find((i) => i.key === 'armSym');
+      if (sym && sym.refShort) s.chips.push({ text: `좌우 ${sym.valueText}`, ref: sym.refShort, status: sym.status });
     }
     const worst = rel.filter((i) => i.status === 'warn' || i.status === 'bad')
       .sort((x, y) => (SEV[y.status] - SEV[x.status]) || ((y.priority || 0) - (x.priority || 0)))[0];
@@ -313,7 +329,7 @@ function updateSceneDom(scene) {
   for (const ch of scene.chips) {
     const sp = document.createElement('span');
     sp.className = `chip ${ch.status === 'good' || ch.status === 'warn' || ch.status === 'bad' ? ch.status : ''}`;
-    sp.textContent = ch.text;
+    sp.innerHTML = `${esc(ch.text)}${ch.ref ? ` <span class="chip-ref">(${esc(ch.ref)})</span>` : ''}`;
     d.chips.appendChild(sp);
   }
   d.caption.textContent = scene.caption;
@@ -474,30 +490,95 @@ async function loadVideoSceneFrames() {
 /* 리포트 DOM                                                            */
 /* ------------------------------------------------------------------ */
 
+function refPill(i) {
+  return i.refShort ? `<span class="item-ref">권장 ${esc(i.refShort)}</span>` : '';
+}
+
+function gaugeHtml(item, g) {
+  const v = item.gaugeValue ?? item.num;
+  if (!g || !isFinite(v)) return '';
+  const span = (g.max - g.min) || 1;
+  const p = (x) => Math.max(0, Math.min(100, (x - g.min) / span * 100));
+  const zone = (a, b, cls) => {
+    if (!isFinite(a) || !isFinite(b)) return '';
+    const l = p(a), r = p(b);
+    if (r - l <= 0) return '';
+    return `<span class="gauge-zone ${cls}" style="left:${l.toFixed(1)}%;width:${(r - l).toFixed(1)}%"></span>`;
+  };
+  const unit = g.unit || '';
+  const zero = (g.min < 0 && g.max > 0)
+    ? `<span class="gauge-zero" style="left:${p(0).toFixed(1)}%"></span>` : '';
+  return `
+    <div class="gauge" aria-hidden="true">
+      <div class="gauge-track">
+        ${zone(g.warnMin ?? g.min, g.warnMax ?? g.max, 'warn')}
+        ${zone(g.goodMin ?? g.min, g.goodMax ?? g.max, 'good')}
+        ${zero}
+        <span class="gauge-mark ${esc(item.status)}" style="left:${p(v).toFixed(1)}%"></span>
+      </div>
+      <div class="gauge-axis"><span>${esc(g.min)}${esc(unit)}</span>${g.caption ? `<span class="gauge-cap">${esc(g.caption)}</span>` : ''}<span>${esc(g.max)}${esc(unit)}</span></div>
+    </div>`;
+}
+
+function renderCriteria(cur) {
+  const rep = cur.report; if (!rep) return;
+  const view = cur.view;
+  const guide = METRIC_GUIDE[view] || {};
+  if (els.criteriaViewTag) els.criteriaViewTag.textContent = view === 'side' ? '측면 기준' : '후면 기준';
+  if (els.criteriaSub) {
+    els.criteriaSub.textContent = `${view === 'side' ? '측면' : '후면'} 핵심 지표 ${rep.items.length}개 · 내 측정값이 권장 범위 안에 있는지 바로 비교해 보세요. 초록 막대 구간이 권장 범위예요.`;
+  }
+  if (els.criteriaCom) els.criteriaCom.hidden = view !== 'side';
+  if (!els.criteriaList) return;
+  els.criteriaList.innerHTML = rep.items.map((i) => {
+    const g = guide[i.key] || {};
+    const tips = [];
+    if (g.lowTip) tips.push(`<p class="crit-tip low"><span class="arrow">↓ 작으면</span><span>${esc(g.lowTip)}</span></p>`);
+    if (g.highTip) tips.push(`<p class="crit-tip high"><span class="arrow">↑ 크면</span><span>${esc(g.highTip)}</span></p>`);
+    if (g.tip) tips.push(`<p class="crit-tip note"><span class="arrow">ℹ</span><span>${esc(g.tip)}</span></p>`);
+    return `
+    <article class="crit-row ${esc(i.status)}" data-key="${esc(i.key)}">
+      <div class="crit-top">
+        <h3 class="crit-name">${esc(i.label)}</h3>
+        <span class="st ${esc(i.status)}">${esc(STATUS_KO[i.status] || i.status)}</span>
+      </div>
+      <div class="crit-value-row">
+        <span class="crit-val">${esc(i.valueText)}</span>
+        ${i.refShort ? `<span class="crit-ref">권장 ${esc(i.refShort)}</span>` : ''}
+      </div>
+      ${i.note ? `<p class="crit-note">${esc(i.note)}</p>` : ''}
+      ${gaugeHtml(i, g.gauge)}
+      ${g.what ? `<p class="crit-desc">${esc(g.what)}</p>` : ''}
+      ${tips.length ? `<div class="crit-tips">${tips.join('')}</div>` : ''}
+    </article>`;
+  }).join('');
+}
+
 function updateReportDom() {
   const cur = state.cur; if (!cur || !cur.report) return;
   const rep = cur.report;
   if (rep.strengths.length) {
     els.goodList.innerHTML = rep.strengths.map((i) => `
-      <li><span class="item-head"><span class="item-label">${esc(i.label)}</span><span class="item-val">${esc(i.valueText)}</span></span>
+      <li><span class="item-head"><span class="item-label">${esc(i.label)}</span><span class="item-val">${esc(i.valueText)}</span>${refPill(i)}</span>
       <span class="item-text">${esc(i.goodText || '')}</span></li>`).join('');
   } else {
     els.goodList.innerHTML = '<li class="empty">잘한 점을 판정할 항목이 아직 없어요.</li>';
   }
   if (rep.fixes.length) {
     els.fixList.innerHTML = rep.fixes.map((i) => `
-      <li class="${i.status}"><span class="item-head"><span class="item-label">${esc(i.label)}</span><span class="item-val">${esc(i.valueText)}</span></span>
+      <li class="${i.status}"><span class="item-head"><span class="item-label">${esc(i.label)}</span><span class="item-val">${esc(i.valueText)}</span>${refPill(i)}</span>
       ${i.note ? `<span class="item-note">${esc(i.note)}</span>` : ''}
       <span class="item-text drill">→ ${esc(i.fixText || '')}</span></li>`).join('');
   } else {
     els.fixList.innerHTML = '<li class="empty">눈에 띄는 고칠 점은 없어요. 지금 폼을 유지해 보세요! 👏</li>';
   }
-  els.infoList.innerHTML = rep.infos.map((i) => `<li><b>${esc(i.label)}</b> ${esc(i.valueText)}${i.infoText ? ' — ' + esc(i.infoText) : ''}</li>`).join('');
+  els.infoList.innerHTML = rep.infos.map((i) => `<li><b>${esc(i.label)}</b> ${esc(i.valueText)}${i.refShort ? ` · 권장 ${esc(i.refShort)}` : ''}${i.infoText ? ' — ' + esc(i.infoText) : ''}</li>`).join('');
   els.metricsBody.innerHTML = rep.items.map((i) => `<tr>
       <td>${esc(i.label)}</td>
       <td class="num">${esc(i.valueText)}${i.note ? `<br><span style="color:var(--muted);font-weight:500">${esc(i.note)}</span>` : ''}</td>
       <td>${esc(i.refText || '')}</td>
       <td><span class="st ${i.status}">${STATUS_KO[i.status] || i.status}</span></td></tr>`).join('');
+  renderCriteria(cur);
 }
 
 /* ------------------------------------------------------------------ */
@@ -616,7 +697,7 @@ function buildSceneCanvas(scene) {
     num: ['①', '②', '③', '④'][scene.index],
     title: scene.def.title, en: scene.def.en,
     badge: scene.badge, badgeStatus: scene.status === 'info' ? 'good' : scene.status,
-    chips: scene.chips.map((c) => c.text),
+    chips: scene.chips.map(chipText),
     caption: scene.caption,
     status: scene.captionStatus,
     frameDraw: frameDrawer(scene),
@@ -856,7 +937,7 @@ window.__RFA__ = {
   getReport: () => {
     if (!state.cur || !state.cur.report) return null;
     const r = state.cur.report;
-    const map = (i) => ({ key: i.key, label: i.label, valueText: i.valueText, status: i.status, note: i.note, goodText: i.goodText, fixText: i.fixText });
+    const map = (i) => ({ key: i.key, label: i.label, valueText: i.valueText, refShort: i.refShort, refText: i.refText, status: i.status, note: i.note, goodText: i.goodText, fixText: i.fixText });
     return { strengths: r.strengths.map(map), fixes: r.fixes.map(map), infos: r.infos.map(map), items: r.items.map(map) };
   },
   getAnalysis: () => {

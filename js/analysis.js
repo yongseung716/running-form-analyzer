@@ -398,6 +398,129 @@ export const STRIKE_LABEL = { heel: '뒤꿈치(후족) 착지 경향', midfoot: 
 export const LEG_KO = { L: '왼쪽', R: '오른쪽' };
 export const LEG_SHORT = { L: '왼발', R: '오른발' };
 
+// 좋은 자세 각도 기준표: 지표별 쉬운 설명·한 줄 팁·게이지 축.
+// gauge 의 goodMin~goodMax / warnMin~warnMax 는 위 판정(status) 경계와 같은 값이다.
+export const METRIC_GUIDE = {
+  side: {
+    overstride: {
+      what: '착지 순간 발목이 골반(근사 무게중심) 수직선보다 몸 앞으로 나온 정도예요(신장 대비 %).',
+      lowTip: '보폭이 짧아 추진력이 약할 수 있어요.',
+      highTip: '발이 몸보다 앞에 닿아 제동 충격이 커져요(무릎·정강이 부담).',
+      tip: '이론상 정확한 기준은 몸 전체 무게중심(COM) 수직선이고, 2D 영상에서는 골반 중심을 근사 무게중심으로 써요.',
+      gauge: { min: -4, max: 20, goodMin: -4, goodMax: 6, warnMin: -4, warnMax: 10, unit: '%' },
+    },
+    shin: {
+      what: '착지 순간 정강이가 세로에서 앞(+) 또는 뒤(−)로 기울어진 각도예요.',
+      lowTip: '뒤로 기울면(음수) 무릎이 발보다 앞서 충격이 무릎에 몰릴 수 있어요.',
+      highTip: '앞으로 기울면(양수) 발이 몸 앞에 닿아 제동이 걸려요.',
+      gauge: { min: -20, max: 20, goodMin: -8, goodMax: 8, warnMin: -13, warnMax: 13, unit: '°' },
+    },
+    kneeIC: {
+      what: '착지 순간 엉덩이–무릎–발목이 굽은 각도예요.',
+      lowTip: '15° 미만으로 거의 펴져 있으면 충격이 그대로 무릎으로 전해져요.',
+      highTip: '32°를 넘게 많이 굽으면 보폭이 짧고 추진이 둔해질 수 있어요.',
+      gauge: { min: 0, max: 60, goodMin: 15, goodMax: 32, warnMin: 8, warnMax: 42, unit: '°' },
+    },
+    kneeMid: {
+      what: '몸을 받아 넘기는 중간 지지 순간의 무릎 굴곡 각도예요. 이때 발목이 골반(근사 중심) 수직선 아래로 들어오면 좋아요.',
+      lowTip: '32° 미만으로 너무 펴지면 충격을 흡수하지 못해 위로 올라와요.',
+      highTip: '50°를 넘게 굽으면 무릎·허벅지 부담이 커지고 탄력이 떨어져요.',
+      gauge: { min: 15, max: 70, goodMin: 32, goodMax: 50, warnMin: 22, warnMax: 58, unit: '°' },
+    },
+    trunk: {
+      what: '골반–어깨 선이 수직에서 앞으로 기울어진 각도예요.',
+      lowTip: '5° 미만으로 너무 서거나 뒤로 젖혀지면 추진이 약해요.',
+      highTip: '12°를 넘게 숙이면 시야가 아래로 쏠리고 허리 부담이 커져요.',
+      gauge: { min: -5, max: 25, goodMin: 5, goodMax: 12, warnMin: 2, warnMax: 16, unit: '°' },
+    },
+    kneeExt: {
+      what: '발이 떨어지기 직전 엉덩이–무릎–발목이 펴진 각도예요.',
+      lowTip: '150° 미만이면 다리를 덜 펴서 뒤로 밀어내는 추진력이 약해요.',
+      highTip: '180°에 가깝게 완전히 펴는 건 괜찮지만, 무릎이 뒤로 꺾이지 않게 해요.',
+      gauge: { min: 110, max: 180, goodMin: 150, goodMax: 180, warnMin: 135, warnMax: 180, unit: '°' },
+    },
+    thighBack: {
+      what: '밀어내기 순간 허벅지가 골반 아래 수직선에서 뒤로 기울어진 각도예요.',
+      lowTip: '14° 미만이면 엉덩이(고관절)를 덜 써서 추진이 약해요.',
+      highTip: '너무 크면 보폭이 과해지고 허벅지 앞쪽·고관절 부담이 커질 수 있어요.',
+      gauge: { min: 0, max: 35, goodMin: 14, goodMax: 35, warnMin: 7, warnMax: 35, unit: '°' },
+    },
+    kneeRec: {
+      what: '뒷다리를 앞으로 회수할 때 무릎이 접힌 최대 각도예요.',
+      lowTip: '85° 미만이면 발뒤꿈치가 엉덩이 쪽으로 덜 올라와 회수가 무거워요.',
+      highTip: '125°를 넘으면 발뒤꿈치가 엉덩이에 붙어 햄스트링 부담이 커져요.',
+      gauge: { min: 50, max: 150, goodMin: 85, goodMax: 125, warnMin: 70, warnMax: 140, unit: '°' },
+    },
+    elbow: {
+      what: '착지 장면 기준 팔꿈치를 굽힌 각도예요.',
+      lowTip: '75° 미만으로 펴지면 팔이 길어져 스윙이 무거워져요.',
+      highTip: '105°를 넘게 굽히면 팔에 힘이 들어 어깨가 경직돼요.',
+      gauge: { min: 30, max: 140, goodMin: 75, goodMax: 105, warnMin: 60, warnMax: 120, unit: '°' },
+    },
+    armSwing: {
+      what: '위팔이 수직에서 앞·뒤로 흔들린 최대 각도와 그 합이에요.',
+      lowTip: '앞 18°·뒤 12°보다 작으면 팔로 리듬을 못 만들 수 있어요.',
+      highTip: '총 100°를 넘으면 상체가 비틀려 에너지가 새요.',
+      gauge: { min: 0, max: 160, goodMin: 0, goodMax: 100, warnMin: 0, warnMax: 125, unit: '°', caption: '총 스윙' },
+    },
+    cadence: {
+      what: '1분당 발이 착지하는 횟수예요(접지 간격에서 추정).',
+      lowTip: '165 spm 미만이면 보폭이 커져 오버스트라이드가 생기기 쉬워요.',
+      highTip: '185 spm를 넘으면 보폭이 짧아져 종아리·발목 피로가 늘 수 있어요.',
+      gauge: { min: 140, max: 210, goodMin: 165, goodMax: 185, warnMin: 155, warnMax: 195, unit: ' spm' },
+    },
+    strike: {
+      what: '착지 순간 발이 지면과 닿는 각도로 본 착지 유형이에요(뒤꿈치·중족·앞발).',
+      tip: '뒤꿈치·중족·앞발 착지 모두 장단이 있어요. 옳고 그름보다 다른 지표와 함께 참고하세요.',
+      gauge: null,
+    },
+  },
+  rear: {
+    pelvicDrop: {
+      what: '한 발로 지지할 때 반대쪽 골반이 아래로 떨어진 최대 각도예요.',
+      lowTip: '작을수록 골반이 수평을 잘 유지해요(0°에 가까울수록 좋아요).',
+      highTip: '5°를 넘으면 중둔근이 약해 지지 다리 반대쪽 골반이 떨어져요.',
+      gauge: { min: 0, max: 15, goodMin: 0, goodMax: 5, warnMin: 0, warnMax: 8, unit: '°' },
+    },
+    kneeValgus: {
+      what: '지지할 때 무릎이 엉덩이–발목 선에서 안쪽(+)·바깥쪽(−)으로 벗어난 정도예요(다리 길이 대비 %).',
+      lowTip: '바깥(−)으로 벌어지면 엉덩이 안정이 약할 수 있어요.',
+      highTip: '안쪽(+)으로 무너지면 무릎 관절 부담이 커져요.',
+      gauge: { min: -8, max: 8, goodMin: -2.5, goodMax: 2.5, warnMin: -4.5, warnMax: 4.5, unit: '%' },
+    },
+    footCross: {
+      what: '지지 순간 발이 몸 중심선에서 안쪽(음수)·바깥쪽(양수)으로 얼마나 떨어졌는지예요(어깨너비 대비 %).',
+      lowTip: '안쪽으로 넘으면(음수) 발이 몸 앞을 가로질러 균형이 흔들려요(크로스오버).',
+      highTip: '65%를 넘게 넓으면 발이 벌어져 골반이 좌우로 흔들려요.',
+      gauge: { min: -15, max: 100, goodMin: -1, goodMax: 65, warnMin: -6, warnMax: 85, unit: '%' },
+    },
+    wristCross: {
+      what: '손목이 몸 중심선을 안쪽으로 넘어간 최대 거리예요(어깨너비 대비 %).',
+      lowTip: '0%에 가까울수록 팔이 몸 옆에서 앞뒤로 곧게 흔들려요.',
+      highTip: '4%를 넘으면 팔이 몸 앞을 가로질러 상체가 비틀려요.',
+      gauge: { min: 0, max: 20, goodMin: 0, goodMax: 4, warnMin: 0, warnMax: 8, unit: '%' },
+    },
+    shoulderTilt: {
+      what: '어깨선이 수평에서 좌우로 기울어진 최대 각도예요.',
+      lowTip: '0°에 가까울수록 어깨가 수평을 잘 유지해요.',
+      highTip: '3°를 넘으면 한쪽 어깨·팔에 힘이 쏠려요.',
+      gauge: { min: 0, max: 10, goodMin: 0, goodMax: 3, warnMin: 0, warnMax: 5, unit: '°' },
+    },
+    trunkLat: {
+      what: '몸통이 좌우로 기울어진 최대 각도예요.',
+      lowTip: '0°에 가까울수록 상체가 곧게 유지돼요.',
+      highTip: '4°를 넘으면 중심이 한쪽으로 쏠려 골반·발목에 부담이 가요.',
+      gauge: { min: 0, max: 12, goodMin: 0, goodMax: 4, warnMin: 0, warnMax: 7, unit: '°' },
+    },
+    armSym: {
+      what: '왼팔·오른팔의 위아래 스윙 높이 차이예요(%).',
+      lowTip: '작을수록 좌우 팔 스윙이 고르게 대칭돼요.',
+      highTip: '10%를 넘으면 한쪽 팔 스윙이 작아 좌우 균형이 무너져요.',
+      gauge: { min: 0, max: 40, goodMin: 0, goodMax: 10, warnMin: 0, warnMax: 20, unit: '%' },
+    },
+  },
+};
+
 export function sideReport(a, raw) {
   const items = [];
   const c = raw.contact || {}, m = raw.mid || {}, t = raw.toeoff || {}, r = raw.recovery || {};
@@ -409,7 +532,7 @@ export function sideReport(a, raw) {
     const v = c.overstridePct;
     add({
       key: 'overstride', scene: 'contact', priority: 10, label: '착지 오버스트라이드',
-      num: v, valueText: `${sgn1(v)}%`, refText: '신장 대비 6% 이하',
+      num: v, valueText: `${sgn1(v)}%`, refShort: '≤6%', refText: '신장 대비 6% 이하',
       status: v <= 6 ? 'good' : v <= 10 ? 'warn' : 'bad',
       shortGood: '착지가 몸 아래 가까워요', shortFix: '보폭을 조금 줄여 보세요',
       goodText: '착지 발이 몸통 바로 아래 가까이 들어와 오버스트라이드가 적어요.',
@@ -421,7 +544,7 @@ export function sideReport(a, raw) {
     const v = c.shinAngle, av = Math.abs(v);
     add({
       key: 'shin', scene: 'contact', priority: 7, label: '착지 정강이 각도',
-      num: v, valueText: `${sgn1(v)}°`, refText: '세로 기준 ±8° 이내',
+      num: v, valueText: `${sgn1(v)}°`, refShort: '±8°', refText: '세로 기준 ±8° 이내',
       status: av <= 8 ? 'good' : av <= 13 ? 'warn' : 'bad',
       shortGood: '정강이 각도 안정', shortFix: '정강이를 세로에 가깝게',
       goodText: '착지 순간 정강이가 세로에 가까워 충격이 곧게 전달돼요.',
@@ -436,7 +559,7 @@ export function sideReport(a, raw) {
     const st = (v >= 15 && v <= 32) ? 'good' : ((v >= 8 && v < 15) || (v > 32 && v <= 42)) ? 'warn' : 'bad';
     add({
       key: 'kneeIC', scene: 'contact', priority: 8, label: '착지 무릎 굴곡',
-      num: v, valueText: `${f0(v)}°`, refText: '15~32°',
+      num: v, valueText: `${f0(v)}°`, refShort: '15~32°', refText: '15~32°',
       status: st,
       shortGood: '무릎 충격 흡수 좋아요', shortFix: '착지 무릎 굴곡을 조절해요',
       goodText: '착지 때 무릎이 적절히 굽어 충격을 부드럽게 흡수해요.',
@@ -451,7 +574,7 @@ export function sideReport(a, raw) {
     const st = (v >= 32 && v <= 50) ? 'good' : ((v >= 22 && v < 32) || (v > 50 && v <= 58)) ? 'warn' : 'bad';
     add({
       key: 'kneeMid', scene: 'mid', priority: 9, label: '중간지지 무릎 굴곡',
-      num: v, valueText: `${f0(v)}°`, refText: '32~50°',
+      num: v, valueText: `${f0(v)}°`, refShort: '32~50°', refText: '32~50°',
       status: st,
       shortGood: '중간 지지 안정적', shortFix: '중간 지지 무릎을 살짝 굽혀요',
       goodText: '중간 지지에서 무릎이 적당히 굽어 하중을 잘 받아 줘요.',
@@ -466,7 +589,7 @@ export function sideReport(a, raw) {
     const st = (v >= 5 && v <= 12) ? 'good' : ((v >= 2 && v < 5) || (v > 12 && v <= 16)) ? 'warn' : 'bad';
     add({
       key: 'trunk', scene: 'mid', priority: 6, label: '상체 전경각',
-      num: v, valueText: `앞 ${f1(v)}°`, refText: '앞으로 5~12°',
+      num: v, valueText: `앞 ${f1(v)}°`, refShort: '5~12°', refText: '앞으로 5~12°',
       status: st,
       shortGood: '상체 기울기 좋아요', shortFix: '상체를 5~10° 앞으로',
       goodText: '상체가 5~12° 앞으로 기울어 추진에 좋은 몸통 자세예요.',
@@ -480,7 +603,7 @@ export function sideReport(a, raw) {
     const v = t.kneeExt;
     add({
       key: 'kneeExt', scene: 'toeoff', priority: 9, label: '밀어내기 무릎 신전',
-      num: v, valueText: `${f0(v)}°`, refText: '150° 이상',
+      num: v, valueText: `${f0(v)}°`, refShort: '≥150°', refText: '150° 이상',
       status: v >= 150 ? 'good' : v >= 135 ? 'warn' : 'bad',
       shortGood: '밀어내기 추진 좋아요', shortFix: '밀어내기 때 다리를 더 펴요',
       goodText: '밀어내기에서 뒷다리가 잘 펴져 추진력이 좋아요.',
@@ -492,7 +615,7 @@ export function sideReport(a, raw) {
     const v = t.thighBack;
     add({
       key: 'thighBack', scene: 'toeoff', priority: 5, label: '밀어내기 대퇴 후방각',
-      num: v, valueText: `${f1(v)}°`, refText: '14° 이상',
+      num: v, valueText: `${f1(v)}°`, refShort: '≥14°', refText: '14° 이상',
       status: v >= 14 ? 'good' : v >= 7 ? 'warn' : 'bad',
       shortGood: '고관절 밀어내기 좋아요', shortFix: '뒤로 더 길게 밀어내요',
       goodText: '고관절까지 잘 밀어내요(뒤로 차는 각도가 충분).',
@@ -505,7 +628,7 @@ export function sideReport(a, raw) {
     const st = (v >= 85 && v <= 125) ? 'good' : ((v >= 70 && v < 85) || (v > 125 && v <= 140)) ? 'warn' : 'bad';
     add({
       key: 'kneeRec', scene: 'recovery', priority: 8, label: '뒷다리 회수 무릎 굴곡',
-      num: v, valueText: `${f0(v)}°`, refText: '85~125°',
+      num: v, valueText: `${f0(v)}°`, refShort: '85~125°', refText: '85~125°',
       status: st,
       shortGood: '뒷다리 회수 가벼워요', shortFix: '회수 각도를 조절해요',
       goodText: '뒷다리 회수가 85~125°로 가볍고 효율적이에요.',
@@ -520,7 +643,7 @@ export function sideReport(a, raw) {
     const st = (v >= 75 && v <= 105) ? 'good' : ((v >= 60 && v < 75) || (v > 105 && v <= 120)) ? 'warn' : 'bad';
     add({
       key: 'elbow', scene: 'contact', priority: 4, label: '팔꿈치 각도',
-      num: v, valueText: `${f0(v)}°`, refText: '75~105°',
+      num: v, valueText: `${f0(v)}°`, refShort: '75~105°', refText: '75~105°',
       status: st,
       shortGood: '팔꿈치 각도 좋아요', shortFix: '팔꿈치를 90° 가까이',
       goodText: '팔꿈치 각도가 75~105°로 안정적이에요.',
@@ -536,7 +659,7 @@ export function sideReport(a, raw) {
     const warnOk = fw >= 10 && bk >= 6 && rg <= 125;
     add({
       key: 'armSwing', scene: 'cycle', priority: 4, label: '팔 스윙 범위',
-      num: rg, valueText: `앞 +${f0(fw)}° / 뒤 −${f0(bk)}°`, refText: '앞 18°↑ · 뒤 12°↑, 총 100° 이내',
+      num: rg, valueText: `앞 +${f0(fw)}° / 뒤 −${f0(bk)}°`, refShort: '앞≥18°·뒤≥12°·총≤100°', refText: '앞 18°↑ · 뒤 12°↑, 총 100° 이내',
       status: good ? 'good' : warnOk ? 'warn' : 'bad',
       goodText: '팔 스윙 범위가 적절해 달리기 리듬이 좋아요.',
       fixText: rg > 100
@@ -549,7 +672,7 @@ export function sideReport(a, raw) {
     const v = cyc.cadence;
     add({
       key: 'cadence', scene: 'cycle', priority: 7, label: '추정 케이던스',
-      num: v, valueText: `${Math.round(v)} spm`, refText: '165~185 spm',
+      num: v, valueText: `${Math.round(v)} spm`, refShort: '165~185 spm', refText: '165~185 spm',
       status: (v >= 165 && v <= 185) ? 'good' : (v >= 155 && v <= 195) ? 'warn' : 'bad',
       goodText: '케이던스가 165~185로 효율 구간이에요.',
       fixText: v < 165
@@ -559,7 +682,7 @@ export function sideReport(a, raw) {
   } else {
     add({
       key: 'cadence', scene: 'cycle', priority: 7, label: '추정 케이던스',
-      valueText: '추정 불가', refText: '165~185 spm', status: 'info',
+      valueText: '추정 불가', refShort: '165~185 spm', refText: '165~185 spm', status: 'info',
       infoText: cyc.cadenceNote + ' — 5초 이상 연속으로 달린 영상이면 더 정확해요.',
     });
   }
@@ -567,7 +690,7 @@ export function sideReport(a, raw) {
   if (c.strikeType) {
     add({
       key: 'strike', scene: 'cycle', priority: 1, label: '착지 형태',
-      valueText: `${STRIKE_LABEL[c.strikeType]} (발 각도 ${sgn0(c.footPitch)}°)`, refText: '정보', status: 'info',
+      valueText: `${STRIKE_LABEL[c.strikeType]} (발 각도 ${sgn0(c.footPitch)}°)`, refShort: null, refText: '정보', status: 'info',
     });
   }
   // 착지 시 상체 각도는 정보로
@@ -818,7 +941,7 @@ export function rearReport(a, raw) {
       : `${LEG_KO[dropSide]} 골반이 낮아짐`;
     add({
       key: 'pelvicDrop', scene: 'maxDrop', priority: 10, label: '골반 낙하각 (Pelvic Drop)',
-      num: v, valueText: `${f1(v)}°`, refText: '5° 이하', note,
+      num: v, valueText: `${f1(v)}°`, refShort: '≤5°', refText: '5° 이하', note,
       status: v <= 5 ? 'good' : v <= 8 ? 'warn' : 'bad',
       shortGood: '골반 수평 유지', shortFix: '골반이 반대쪽으로 떨어져요',
       goodText: '지지할 때 골반이 좌우로 거의 기울지 않고 수평을 유지해요.',
@@ -833,7 +956,7 @@ export function rearReport(a, raw) {
     const medial = v >= 0;
     add({
       key: 'kneeValgus', scene: 'leftMid', scene2: 'rightMid', priority: 9, label: '지지기 무릎 정렬',
-      num: v, valueText: `${f1(v)}%`, refText: '안쪽 편위 2.5% 이하 (다리 길이 대비)',
+      num: v, valueText: `${f1(v)}%`, refShort: '≤2.5%', refText: '안쪽·바깥 편위 2.5% 이하 (다리 길이 대비)',
       note: `왼발 지지 ${sgn1(l)}% · 오른발 지지 ${sgn1(r)}% (안쪽 +)`,
       status: av <= 2.5 ? 'good' : av <= 4.5 ? 'warn' : 'bad',
       shortGood: '무릎 정렬 안정적', shortFix: medial ? '무릎이 안쪽으로 무너져요' : '무릎이 바깥으로 벌어져요',
@@ -854,7 +977,7 @@ export function rearReport(a, raw) {
     else if (cross > 1 || wide > 65) st = 'warn';
     add({
       key: 'footCross', scene: 'leftMid', scene2: 'rightMid', priority: 8, label: '발 착지 폭·크로스오버',
-      num: inward, valueText: `좌 ${sgn0(l)}% · 우 ${sgn0(r)}%`, refText: '중심선 침범 없이 +5~60% (어깨너비 대비)',
+      num: inward, gaugeValue: inward < 0 ? inward : outward, valueText: `좌 ${sgn0(l)}% · 우 ${sgn0(r)}%`, refShort: '0~65%', refText: '중심선 침범 없이 바깥 65% 이하 (어깨너비 대비)',
       status: st,
       shortGood: '착지 폭 좋아요', shortFix: cross > 1 ? '발이 중심선을 넘어요' : '착지가 조금 넓어요',
       goodText: '양발이 몸 중심선을 넘지 않고 골반 아래에 차분히 착지해요.',
@@ -868,7 +991,7 @@ export function rearReport(a, raw) {
     const v = as.crossoverPct;
     add({
       key: 'wristCross', scene: 'armSwing', priority: 7, label: '팔 크로스오버',
-      num: v, valueText: v > 0.5 ? `중심선 +${f1(v)}%` : '교차 없음', refText: '중심선 침범 4% 이하',
+      num: v, valueText: v > 0.5 ? `중심선 +${f1(v)}%` : '교차 없음', refShort: '≤4%', refText: '중심선 침범 4% 이하',
       status: v <= 4 ? 'good' : v <= 8 ? 'warn' : 'bad',
       shortGood: '팔 크로스오버 없음', shortFix: '팔이 몸 앞을 넘어요',
       goodText: '팔이 몸 중심선을 넘지 않고 앞뒤로 곧게 흔들려요.',
@@ -880,7 +1003,7 @@ export function rearReport(a, raw) {
     const v = cyc.shTiltMax;
     add({
       key: 'shoulderTilt', scene: 'cycle', priority: 5, label: '어깨 좌우 기울기',
-      num: v, valueText: `${f1(v)}°`, refText: '3° 이하',
+      num: v, valueText: `${f1(v)}°`, refShort: '≤3°', refText: '3° 이하',
       status: v <= 3 ? 'good' : v <= 5 ? 'warn' : 'bad',
       goodText: '어깨가 수평을 잘 유지해요.',
       fixText: '어깨가 좌우로 기울어요. 어깨 힘을 빼고 팔을 앞뒤로만 흔들어 수평을 유지해 보세요.',
@@ -891,7 +1014,7 @@ export function rearReport(a, raw) {
     const v = cyc.trunkLeanMax;
     add({
       key: 'trunkLat', scene: 'cycle', priority: 5, label: '상체 좌우 기울기',
-      num: v, valueText: `${f1(v)}°`, refText: '4° 이하',
+      num: v, valueText: `${f1(v)}°`, refShort: '≤4°', refText: '4° 이하',
       status: v <= 4 ? 'good' : v <= 7 ? 'warn' : 'bad',
       goodText: '상체가 좌우로 거의 흔들리지 않고 곧게 유지돼요.',
       fixText: '상체가 한쪽으로 기울어요. 중심을 발바닥 가운데에 두고 좌우 흔들림을 줄여 보세요.',
@@ -902,7 +1025,7 @@ export function rearReport(a, raw) {
     const v = cyc.armAsym;
     add({
       key: 'armSym', scene: 'cycle', priority: 3, label: '팔 스윙 좌우 대칭',
-      num: v, valueText: `${f0(v)}% 차이`, refText: '좌우 차이 10% 이하',
+      num: v, valueText: `${f0(v)}% 차이`, refShort: '≤10%', refText: '좌우 차이 10% 이하',
       status: v <= 10 ? 'good' : v <= 20 ? 'warn' : 'bad',
       goodText: '좌우 팔 스윙 높이가 거의 같아 균형이 좋아요.',
       fixText: '좌우 팔 스윙 높이가 달라요. 거울을 보고 양팔을 같은 높이로 흔드는 연습을 해보세요.',
@@ -910,7 +1033,7 @@ export function rearReport(a, raw) {
   } else {
     add({
       key: 'armSym', scene: 'cycle', priority: 3, label: '팔 스윙 좌우 대칭',
-      valueText: '추정 불가', refText: '좌우 차이 10% 이하', status: 'info',
+      valueText: '추정 불가', refShort: '≤10%', refText: '좌우 차이 10% 이하', status: 'info',
       infoText: '팔 스윙이 작게 잡혀 좌우 대칭을 계산하지 못했어요.',
     });
   }

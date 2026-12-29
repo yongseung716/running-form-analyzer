@@ -200,6 +200,10 @@ export function drawOverlay(c, W, H, opts) {
       if (!compact && (sceneId === 'contact' || sceneId === 'mid' || sceneId === 'recovery')) {
         dline(c, { x: hm.x - S * 0.28, y: hm.y }, { x: hm.x + S * 0.28, y: hm.y }, 'rgba(226,232,240,0.22)', lw);
       }
+      // 기준선 라벨: 무게중심 대신 골반 중심을 근사치로 쓴 수직선임을 표시
+      if (!compact) {
+        drawPill(c, W, H, '골반(근사 중심) 수직선', W - S * 0.02, H - S * 0.045, Math.round(fs * 0.78), 'rgba(34,211,238,0.8)', 'r', { bg: 'rgba(7,12,22,0.74)' });
+      }
     } else {
       const clColor = sceneId === 'armSwing' ? 'rgba(34,211,238,0.85)' : 'rgba(34,211,238,0.55)';
       dline(c, { x: hm.x, y: (shMid.y - 0.03) * S }, { x: hm.x, y: gy + S * 0.02 }, clColor, lw);
@@ -315,7 +319,7 @@ export function drawOverlay(c, W, H, opts) {
         drawPill(c, W, H, `무릎 ${fmtDeg(knee)}°`, kn.x - S * 0.035, kn.y + S * 0.045, fs, accentOf('kneeMid'), 'r');
         if (!compact) {
           drawPill(c, W, H, `상체 ${fmtDeg(trunk)}°`, sm.x - S * 0.022, sm.y + S * 0.05, fs, accentOf('trunk'), 'r');
-          drawPill(c, W, H, `수직 ${fmtSigned(raw.ankleFwdPct ?? 0)}%`, an.x, an.y + S * 0.07, fs, accentOf('kneeMid'), 'c');
+          drawPill(c, W, H, `골반선 ${fmtSigned(raw.ankleFwdPct ?? 0)}%`, an.x, an.y + S * 0.07, fs, accentOf('kneeMid'), 'c');
         }
       }
       return;
@@ -515,9 +519,15 @@ export function buildSceneExportCanvas({ aspect, num, title, en, badge, badgeSta
   c.fillText(badge, W - 40 - bw / 2, frameH + 62);
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 
-  // 지표 칩
-  c.fillStyle = '#cbd5e1'; c.font = `600 24px ${FONT}`;
-  c.fillText(chips.join('   ·   '), 40, frameH + 122);
+  // 지표 칩 (폭을 넘으면 글자 크기를 줄여서 한 줄에 맞춤)
+  const chipLine = chips.join('   ·   ');
+  let chipFs = 24;
+  c.font = `600 ${chipFs}px ${FONT}`;
+  while (chipFs > 16 && c.measureText(chipLine).width > W - 80) {
+    chipFs -= 1; c.font = `600 ${chipFs}px ${FONT}`;
+  }
+  c.fillStyle = '#cbd5e1';
+  c.fillText(chipLine, 40, frameH + 122);
   // 코칭 캡션
   c.fillStyle = status === 'good' ? COLORS.emerald : '#fdba74';
   c.font = `700 26px ${FONT}`;
@@ -688,7 +698,7 @@ export function buildSummaryCanvas({ theme = 'dark', title = '러닝 폼 분석 
     const blocks = [];
     c.font = `600 21px ${FONT}`;
     for (const f of fixes.slice(0, 3)) {
-      const head = `• ${f.label} ${f.valueText}${f.note ? ` (${f.note})` : ''}`;
+      const head = `• ${f.label} ${f.valueText}${f.refShort ? ` · 권장 ${f.refShort}` : ''}${f.note ? ` — ${f.note}` : ''}`;
       const headLines = wrapText(c, head, W - M * 2 - 44).slice(0, 2);
       const drill = f.fixText ? wrapText(c, `→ ${f.fixText}`, W - M * 2 - 60).slice(0, 2) : [];
       blocks.push({ headLines, drill });
